@@ -1,6 +1,6 @@
 // dev-header: replaces Pi's startup banner with the dev logo beside the name, version and key
 // hints, in plain `pi` and in dev. The logo needs the Kitty image protocol; other terminals get
-// the text alone. The PNG is read once at load and encoded only when the width changes.
+// the text alone. The PNG is read lazily on first Kitty render and encoded only when the width changes.
 import { readFileSync } from 'node:fs'
 import {
   type ExtensionAPI,
@@ -21,8 +21,15 @@ import {
   truncateToWidth,
 } from '@earendil-works/pi-tui'
 
-const LOGO = readFileSync(new URL('./assets/logo.png', import.meta.url)).toString('base64')
-const LOGO_SIZE = getPngDimensions(LOGO)
+let logo: { readonly base64: string; readonly size: ReturnType<typeof getPngDimensions> } | undefined
+
+const loadLogo = () => {
+  if (logo === undefined) {
+    const base64 = readFileSync(new URL('./assets/logo.png', import.meta.url)).toString('base64')
+    logo = { base64, size: getPngDimensions(base64) }
+  }
+  return logo
+}
 const LOGO_ROWS = 4
 const LOGO_GAP = 2
 const MIN_TEXT_COLUMNS = 20
@@ -67,10 +74,11 @@ const header = (theme: Theme, profile: string | undefined): Component => {
     const lines = textLines(theme, profile)
     const fit = (line: string, indent: number) =>
       ' '.repeat(indent) + truncateToWidth(line, width - indent)
+    const asset = imageId === undefined ? undefined : loadLogo()
     const image =
-      imageId === undefined || LOGO_SIZE === null
+      imageId === undefined || asset === undefined || asset.size === null
         ? null
-        : renderImage(LOGO, LOGO_SIZE, {
+        : renderImage(asset.base64, asset.size, {
             maxHeightCells: LOGO_ROWS,
             maxWidthCells: LOGO_ROWS * 2,
             moveCursor: false,
