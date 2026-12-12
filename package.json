@@ -1,11 +1,11 @@
 {
   "name": "dev-header",
   "version": "0.1.0",
-  "type": "module",
+  "type": "commonjs",
   "scripts": {
     "check": "node check.mjs"
   },
   "pi": {
-    "extensions": ["./index.ts"]
+    "extensions": ["./index.js"]
   }
 }
